@@ -1,0 +1,51 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campus Tadka - Connection Test</title>
+</head>
+<body>
+  <h2>Campus Tadka - Supabase Test</h2>
+  <p id="status">Checking connection...</p>
+  <button id="checkButton">Check Again</button>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+
+  <script>
+    const statusText = document.getElementById("status");
+    const checkButton = document.getElementById("checkButton");
+
+    async function checkConnection() {
+      statusText.textContent = "Connecting to Supabase...";
+      checkButton.disabled = true;
+
+      try {
+        const { data, error } = await supabaseClient
+          .from("students")
+          .select("id")
+          .limit(1);
+
+        if (error) {
+          statusText.textContent =
+            "Database request failed: " + error.message;
+        } else {
+          statusText.textContent =
+            "Connection successful! Students table is reachable. " +
+            "Rows visible to this key: " + data.length;
+        }
+      } catch (error) {
+        statusText.textContent =
+          "Connection failed: " + error.message;
+      } finally {
+        checkButton.disabled = false;
+      }
+    }
+
+    checkButton.addEventListener("click", checkConnection);
+    checkConnection();
+  </script>
+</body>
+</html>

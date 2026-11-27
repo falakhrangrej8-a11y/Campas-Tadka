@@ -1,0 +1,388 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders — Campus Tadka</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍛%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a href="index.html" class="brand">
+      <span class="brand__mark">CT</span>
+      <span>
+        <span class="brand__name">Campus Tadka</span>
+        <span class="brand__tag">SCCT canteen, online</span>
+      </span>
+    </a>
+    <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">☰ Menu</button>
+    <nav class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="menu.html">Menu</a>
+      <a href="orders.html" class="is-active">My Orders</a>
+      <a href="feedback.html">Feedback</a>
+    </nav>
+    <a href="login.html" class="nav-login" id="navLogin">👤 Login</a>
+    <a href="cart.html" class="nav-cart">🛍️ Cart <span class="nav-cart__count" data-cart-count>0</span></a>
+  </div>
+</header>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section__head">
+      <h2>My orders</h2>
+      <p>Your order status updates here automatically.</p>
+    </div>
+
+    <div id="ordersLoggedOut" class="empty-state" style="display:none;">
+      <div class="empty-state__emoji">🔒</div>
+      <h3>Log in to see your orders</h3>
+      <p>Your orders are linked to your student login.</p>
+      <a href="login.html?next=orders.html" class="btn btn--chili">Student login</a>
+    </div>
+
+    <div id="ordersEmpty" class="empty-state" style="display:none;">
+      <div class="empty-state__emoji">🍽️</div>
+      <h3>No orders yet</h3>
+      <p>When you place an order it will show up here.</p>
+      <a href="menu.html" class="btn btn--chili">Browse the menu</a>
+    </div>
+
+    <div id="ordersError" class="empty-state" style="display:none;">
+      <div class="empty-state__emoji">⚠️</div>
+      <h3>Unable to load orders</h3>
+      <p id="ordersErrorMessage">Please check your connection and try again.</p>
+      <button type="button" id="retryOrdersBtn" class="btn btn--chili">Try again</button>
+    </div>
+
+    <div id="ordersList" class="my-orders"></div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div>
+      <h4>Campus Tadka</h4>
+      <p>The online ordering counter for the SCCT canteen.</p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <p><a href="index.html">Home</a></p>
+      <p><a href="menu.html">Full menu</a></p>
+      <p><a href="cart.html">Your cart</a></p>
+    </div>
+    <div>
+      <h4>Canteen hours</h4>
+      <p>Mon–Fri: 8:00 AM – 7:00 PM</p>
+      <p>Sat: 8:00 AM – 2:00 PM · Sun: Closed</p>
+    </div>
+  </div>
+  <div class="footer-bottom">Campus Tadka — built for SCCT. · <a href="admin.html">Staff login</a></div>
+</footer>
+
+<!-- Supabase must load before the application scripts -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script src="cart.js"></script>
+<script src="main.js"></script>
+
+<script>
+(function () {
+  const listEl = document.getElementById("ordersList");
+  const loggedOutEl = document.getElementById("ordersLoggedOut");
+  const emptyEl = document.getElementById("ordersEmpty");
+  const errorEl = document.getElementById("ordersError");
+  const errorMessageEl = document.getElementById("ordersErrorMessage");
+  const retryBtn = document.getElementById("retryOrdersBtn");
+
+  let lastSignature = null;
+  let loadedOrders = [];
+  let isLoading = false;
+  let requestNumber = 0;
+
+  const STEP_LABELS = {
+    Placed: "Order placed",
+    Preparing: "Preparing",
+    Ready: "Ready to collect",
+    Collected: "Collected"
+  };
+
+  function normalizeRoll(roll) {
+    return String(roll || "").trim().toUpperCase().replace(/\s+/g, "");
+  }
+
+  function safeEscape(value) {
+    if (typeof escapeHtml === "function") {
+      return escapeHtml(String(value ?? ""));
+    }
+
+    return String(value ?? "").replace(/[&<>"']/g, function (char) {
+      return {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[char];
+    });
+  }
+
+  function normalizeList(value) {
+    if (!Array.isArray(value)) return [];
+    return value.map(function (item) {
+      if (typeof item === "string") return item;
+      if (item && typeof item === "object") {
+        return item.name || item.label || "";
+      }
+      return String(item ?? "");
+    }).filter(Boolean);
+  }
+
+  function normalizeOrder(row) {
+    const stored = row.items;
+    const details = Array.isArray(stored)
+      ? { lines: stored }
+      : (stored && typeof stored === "object" ? stored : {});
+
+    const rawLines = Array.isArray(details.lines) ? details.lines : [];
+
+    const lines = rawLines.map(function (line) {
+      const qty = Number(line.qty ?? line.quantity ?? 1);
+      const unitPrice = Number(line.unitPrice ?? line.unit_price ?? line.price ?? 0);
+
+      return {
+        ...line,
+        name: line.name || line.title || "Menu item",
+        qty: Number.isFinite(qty) && qty > 0 ? qty : 1,
+        unitPrice: unitPrice,
+        lineTotal: Number(
+          line.lineTotal ??
+          line.line_total ??
+          ((Number.isFinite(qty) && qty > 0 ? qty : 1) * unitPrice)
+        ),
+        options: normalizeList(line.options),
+        extras: normalizeList(line.extras)
+      };
+    });
+
+    const total = Number(row.total || 0);
+    const subtotal = Number(details.subtotal ?? total);
+    const discount = Number(details.discount ?? 0);
+    const status = row.order_status || "Placed";
+
+    return {
+      orderId: row.order_number || row.id,
+      placedAt: row.created_at || new Date().toISOString(),
+      status: status,
+      statusHistory: Array.isArray(details.statusHistory)
+        ? details.statusHistory
+        : [{ status: status, at: row.created_at }],
+      student: {
+        name: row.student_name || "Student",
+        roll: row.roll_number || ""
+      },
+      paymentMethod: row.payment_method || "Cash at counter",
+      paymentStatus: row.payment_status || "Pending",
+      couponCode: details.couponCode || null,
+      lines: lines,
+      subtotal: subtotal,
+      discount: discount,
+      total: total
+    };
+  }
+
+  function trackerHtml(order) {
+    if (order.status === "Cancelled") {
+      return '<span class="status-badge status-cancelled">Cancelled</span>';
+    }
+
+    const flow = Array.isArray(window.ORDER_FLOW)
+      ? window.ORDER_FLOW
+      : ["Placed", "Preparing", "Ready", "Collected"];
+
+    const current = flow.indexOf(order.status);
+
+    return `<ol class="tracker">${flow.map((step, index) => `
+      <li class="${index <= current ? "is-done" : ""}${index === current ? " is-current" : ""}">
+        <span class="tracker__dot"></span>
+        <span class="tracker__label">${safeEscape(STEP_LABELS[step] || step)}</span>
+      </li>
+    `).join("")}</ol>`;
+  }
+
+  function orderHtml(order) {
+    const items = order.lines.map(function (line) {
+      const bits = [...line.options, ...line.extras].map(safeEscape);
+      const lineTotal = Number(line.lineTotal || 0);
+
+      return `<li>
+        <span>
+          <b>${safeEscape(line.qty)} ×</b> ${safeEscape(line.name)}
+          ${bits.length ? `<small>${bits.join(", ")}</small>` : ""}
+        </span>
+        <span>₹${lineTotal.toFixed(2).replace(/\.00$/, "")}</span>
+      </li>`;
+    }).join("");
+
+    const readyMsg = order.status === "Ready"
+      ? `<div class="notice">🎉 Your order is ready! Show <b>#${safeEscape(order.orderId)}</b> at the counter.</div>`
+      : "";
+
+    const cashMsg =
+      order.paymentMethod === "Cash at counter" &&
+      order.status !== "Collected" &&
+      order.status !== "Cancelled"
+        ? `<div class="notice notice--warn">💵 Please pay ₹${order.total} in cash at the counter.</div>`
+        : "";
+
+    const dateText = typeof formatDate === "function"
+      ? formatDate(order.placedAt)
+      : new Date(order.placedAt).toLocaleDateString();
+
+    const timeText = typeof formatTime === "function"
+      ? formatTime(order.placedAt)
+      : new Date(order.placedAt).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+
+    return `
+      <article class="order-card">
+        <div class="order-card__head">
+          <div><span class="order-card__id">#${safeEscape(order.orderId)}</span></div>
+          <div class="order-card__time">${safeEscape(dateText)} · ${safeEscape(timeText)}</div>
+        </div>
+        ${trackerHtml(order)}
+        ${readyMsg}
+        ${cashMsg}
+        <ul class="order-card__items">${items}</ul>
+        <div class="order-card__totals">
+          ${order.couponCode
+            ? `<span>Coupon ${safeEscape(order.couponCode)}: –₹${order.discount}</span>`
+            : ""}
+          <b>Total ₹${Number(order.total).toFixed(2).replace(/\.00$/, "")}</b>
+        </div>
+        <div class="order-card__actions">
+          <button type="button" class="btn btn--outline btn--sm"
+            data-receipt="${safeEscape(order.orderId)}">🧾 View receipt</button>
+        </div>
+      </article>`;
+  }
+
+  function showError(message) {
+    errorMessageEl.textContent = message;
+    errorEl.style.display = "";
+    emptyEl.style.display = "none";
+  }
+
+  async function render(force) {
+    if (isLoading && !force) return;
+
+    const user = typeof getUser === "function" ? getUser() : null;
+
+    if (!user || !user.roll) {
+      requestNumber++;
+      loggedOutEl.style.display = "";
+      emptyEl.style.display = "none";
+      errorEl.style.display = "none";
+      listEl.innerHTML = "";
+      loadedOrders = [];
+      lastSignature = null;
+      return;
+    }
+
+    loggedOutEl.style.display = "none";
+    errorEl.style.display = "none";
+
+    if (typeof supabaseClient === "undefined" || !supabaseClient) {
+      showError("Supabase is not configured. Check supabase-config.js and reload the page.");
+      return;
+    }
+
+    isLoading = true;
+    const thisRequest = ++requestNumber;
+
+    try {
+      const roll = normalizeRoll(user.roll);
+
+      const { data, error } = await supabaseClient
+        .from("orders")
+        .select("*")
+        .eq("roll_number", roll)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      if (thisRequest !== requestNumber) return;
+
+      const orders = (data || []).map(normalizeOrder);
+
+      loadedOrders = orders;
+
+      const signature = JSON.stringify(orders.map(function (order) {
+        return [
+          order.orderId,
+          order.status,
+          order.total,
+          order.placedAt,
+          order.lines
+        ];
+      }));
+
+      if (signature !== lastSignature) {
+        lastSignature = signature;
+        emptyEl.style.display = orders.length ? "none" : "";
+        listEl.innerHTML = orders.map(orderHtml).join("");
+      }
+    } catch (error) {
+      console.error("My Orders load failed:", error);
+      showError(
+        error && error.message
+          ? "Could not load orders: " + error.message
+          : "Could not load orders. Check your Supabase permissions and internet connection."
+      );
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  listEl.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-receipt]");
+    if (!button) return;
+
+    const order = loadedOrders.find(function (item) {
+      return String(item.orderId) === String(button.dataset.receipt);
+    });
+
+    if (order && typeof openReceiptModal === "function") {
+      openReceiptModal(order);
+    } else if (!order) {
+      alert("Receipt details could not be found. Please refresh and try again.");
+    }
+  });
+
+  retryBtn.addEventListener("click", function () {
+    render(true);
+  });
+
+  window.addEventListener("storage", function () {
+    render(true);
+  });
+
+  // Fetch database status changes from other devices.
+  setInterval(function () {
+    render(false);
+  }, 4000);
+
+  render(true);
+})();
+</script>
+
+</body>
+</html>

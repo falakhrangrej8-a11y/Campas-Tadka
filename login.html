@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login — Campus Tadka</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍛</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a href="index.html" class="brand">
+      <span class="brand__mark">CT</span>
+      <span>
+        <span class="brand__name">Campus Tadka</span>
+        <span class="brand__tag">SCCT canteen, online</span>
+      </span>
+    </a>
+    <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">☰ Menu</button>
+    <nav class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="menu.html">Menu</a>
+      <a href="orders.html">My Orders</a>
+      <a href="feedback.html">Feedback</a>
+    </nav>
+    <a href="login.html" class="nav-login is-active" id="navLogin">👤 Login</a>
+    <a href="cart.html" class="nav-cart">🛍️ Cart <span class="nav-cart__count" data-cart-count>0</span></a>
+  </div>
+</header>
+
+<section class="section">
+  <div class="wrap" style="max-width:480px;">
+
+    <!-- LOGIN FORM -->
+    <div id="loginFormView">
+      <div class="section__head" style="display:block;">
+        <h2>Student login</h2>
+        <p>Log in to order faster — your name is saved to your receipts automatically.</p>
+      </div>
+
+      <div class="notice notice--warn" id="loginReason" style="display:none;">🔒 Please log in to place your order. Your cart is saved.</div>
+
+      <form class="feedback-card" id="loginForm">
+        <div class="form-field">
+          <label for="loginName">Full name</label>
+          <input type="text" id="loginName" placeholder="Your name" maxlength="60" autocomplete="name" required>
+        </div>
+        <div class="form-field">
+          <label for="loginRoll">Roll number / Student ID</label>
+          <input type="text" id="loginRoll" placeholder="e.g. CS21045" maxlength="20" autocomplete="username" required>
+        </div>
+        <div class="form-field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn--chili btn--full">Login</button>
+        <p style="font-size:.78rem; margin:14px 0 0; text-align:center;">This is a demo login — any details will work. Plug in a real student database before going live.</p>
+      </form>
+    </div>
+
+    <!-- ALREADY LOGGED IN -->
+    <div id="loggedInView" style="display:none;">
+      <div class="feedback-thanks is-visible">
+        <div class="feature-card__emoji">👋</div>
+        <h3>Welcome back, <span id="loggedInName"></span>!</h3>
+        <p>You're logged in as <span id="loggedInRoll"></span>.</p>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <a href="menu.html" class="btn btn--chili">Browse the menu</a>
+          <button type="button" class="btn btn--outline" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div>
+      <h4>Campus Tadka</h4>
+      <p>The online ordering counter for the SCCT canteen.</p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <p><a href="index.html">Home</a></p>
+      <p><a href="menu.html">Full menu</a></p>
+      <p><a href="cart.html">Your cart</a></p>
+    </div>
+    <div>
+      <h4>Canteen hours</h4>
+      <p>Mon–Fri: 8:00 AM – 7:00 PM</p>
+      <p>Sat: 8:00 AM – 2:00 PM · Sun: Closed</p>
+    </div>
+  </div>
+  <div class="footer-bottom">Campus Tadka — built for SCCT. · <a href="admin.html">Staff login</a></div>
+</footer>
+
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script src="cart.js"></script>
+<script src="main.js"></script>
+<script>
+  const loginFormView = document.getElementById("loginFormView");
+  const loggedInView = document.getElementById("loggedInView");
+
+  // ?next=cart.html sends the student back after logging in (local pages only)
+  const params = new URLSearchParams(window.location.search);
+  const nextParam = params.get("next");
+  const nextPage = nextParam && /^[a-z0-9\-]+\.html$/i.test(nextParam) ? nextParam : null;
+  if (params.get("reason") === "checkout") {
+    document.getElementById("loginReason").style.display = "";
+  }
+
+  function showLoginState() {
+    const user = getUser();
+    if (user && user.name && nextPage) {
+      window.location.href = nextPage;
+      return;
+    }
+    if (user && user.name) {
+      loginFormView.style.display = "none";
+      loggedInView.style.display = "";
+      document.getElementById("loggedInName").textContent = user.name;
+      document.getElementById("loggedInRoll").textContent = user.roll;
+    } else {
+      loginFormView.style.display = "";
+      loggedInView.style.display = "none";
+    }
+  }
+
+  document.getElementById("loginForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    // Demo-only "login": no real authentication happens here.
+    // Wire this up to a real student database / auth service before going live.
+    const user = {
+      name: document.getElementById("loginName").value.trim(),
+      roll: normalizeRoll(document.getElementById("loginRoll").value),
+    };
+    localStorage.setItem("campusTadkaUser", JSON.stringify(user));
+    recordStudentLogin(user); // lets the admin see who logged in, and when
+    renderNavAuth();
+    if (nextPage) {
+      window.location.href = nextPage;
+      return;
+    }
+    showLoginState();
+    showToast("Logged in as " + user.name);
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", () => {
+    logUserOut();
+  });
+
+  showLoginState();
+</script>
+</body>
+</html>

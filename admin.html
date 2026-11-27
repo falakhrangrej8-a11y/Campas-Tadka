@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Campus Tadka</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a href="admin.html" class="brand">
+      <span class="brand__mark">CT</span>
+      <span>
+        <span class="brand__name">Campus Tadka</span>
+        <span class="brand__tag">Admin dashboard · SCCT</span>
+      </span>
+    </a>
+    <div id="adminNavRight" style="display:none;">
+      <a href="index.html" class="nav-login">🍛 Student site</a>
+      <button type="button" class="nav-cart" id="adminLogoutBtn">Logout</button>
+    </div>
+  </div>
+</header>
+
+<section class="section" id="adminLoginView">
+  <div class="wrap" style="max-width:440px;">
+    <div class="section__head">
+      <h2>Admin login</h2>
+      <p>For canteen staff only.</p>
+    </div>
+    <form class="feedback-card" id="adminLoginForm">
+      <div class="form-field">
+        <label for="adminId">Admin ID</label>
+        <input id="adminId" type="text" required autocomplete="username">
+      </div>
+      <div class="form-field">
+        <label for="adminPassword">Password</label>
+        <input id="adminPassword" type="password" required autocomplete="current-password">
+      </div>
+      <p id="adminLoginError" style="display:none;color:red;">Wrong ID or password.</p>
+      <button class="btn btn--chili btn--full" type="submit">Login</button>
+    </form>
+  </div>
+</section>
+
+<section class="section" id="adminDashView" style="display:none;">
+  <div class="wrap">
+
+    <div class="notice notice--warn" id="databaseNotice">
+      Connecting to Supabase...
+    </div>
+
+    <div class="stat-grid" id="statGrid"></div>
+
+    <div class="menu-tabs" id="adminTabs">
+      <button type="button" data-tab="orders" class="is-active">🧾 Orders</button>
+      <button type="button" data-tab="students">🎓 Students</button>
+      <button type="button" data-tab="logins">🔑 Login activity</button>
+      <button type="button" data-tab="feedback">💬 Feedback</button>
+      <button type="button" data-tab="insights">📊 Insights</button>
+    </div>
+
+    <!-- ORDERS -->
+    <div class="admin-panel" id="tab-orders">
+      <div class="admin-toolbar">
+        <input id="orderSearch" type="search" placeholder="Search order, student, roll no. or item">
+        <select id="orderDate" aria-label="Date range">
+          <option value="all">All time</option>
+          <option value="today">Today</option>
+          <option value="week">Last 7 days</option>
+        </select>
+        <button type="button" class="btn btn--outline btn--sm" id="exportCsvBtn">
+          ⬇ Export orders (CSV)
+        </button>
+      </div>
+      <div class="menu-tabs" id="statusChips"></div>
+      <p class="admin-hint" id="orderHint"></p>
+      <div class="order-list" id="orderList"></div>
+    </div>
+
+    <!-- STUDENTS -->
+    <div class="admin-panel" id="tab-students" style="display:none;">
+      <p class="admin-hint">Student login details recorded in this browser.</p>
+      <div class="table-wrap">
+        <table class="data-table" id="studentsTable"></table>
+      </div>
+    </div>
+
+    <!-- LOGIN ACTIVITY -->
+    <div class="admin-panel" id="tab-logins" style="display:none;">
+      <p class="admin-hint">Latest login and logout activity recorded in this browser.</p>
+      <div class="table-wrap">
+        <table class="data-table" id="loginsTable"></table>
+      </div>
+    </div>
+
+    <!-- FEEDBACK -->
+    <div class="admin-panel" id="tab-feedback" style="display:none;">
+      <p class="admin-hint" id="feedbackSummary"></p>
+      <div class="order-list" id="feedbackList"></div>
+    </div>
+
+    <!-- INSIGHTS -->
+    <div class="admin-panel" id="tab-insights" style="display:none;">
+      <div class="insight-grid" id="insightGrid"></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- IMPORTANT: Supabase must load before this page's JavaScript -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script src="cart.js"></script>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+
+  const ACTIVE_STATUSES = ["Placed", "Preparing", "Ready"];
+  const STATUSES = ["All", "Active", "Placed", "Preparing", "Ready", "Collected", "Cancelled"];
+
+  let orders = [];
+  let activeTab = "orders";
+  let statusFilter = "Active";
+  let searchTerm = "";
+  let dateFilter = "all";
+  let previousOrderIds = null;
+
+  const money = value =>
+    "₹" + Number(value || 0).toLocaleString("en-IN");
+
+  const safe = value => {
+    const str = String(value == null ? "" : value);
+    return typeof escapeHtml === "function"
+      ? escapeHtml(str)
+      : str.replace(/[&<>"']/g, c => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[c]));
+  };
+
+  function formatDate(value) {
+    if (typeof formatDateOriginal === "function") {
+      return formatDateOriginal(value);
+    }
+    return value ? new Date(value).toLocaleDateString("en-IN") : "—";
+  }
+
+  function dateText(value) {
+    return value ? new Date(value).toLocaleDateString("en-IN") : "—";
+  }
+
+  function timeText(value) {
+    return value ? new Date(value).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit"
+    }) : "";
+  }
+
+  function notify(message) {
+    if (typeof showToast === "function") showToast(message);
+    else alert(message);
+  }
+
+  function adminIsLoggedIn() {
+    return typeof isAdminLoggedIn === "function" && isAdminLoggedIn();
+  }
+
+  function showView() {
+    $("adminLoginView").style.display = adminIsLoggedIn() ? "none" : "";
+    $("adminDashView").style.display = adminIsLoggedIn() ? "" : "none";
+    $("adminNavRight").style.display = adminIsLoggedIn() ? "flex" : "none";
+  }
+
+  // Convert database order into the format used by the admin page.
+  function normalizeOrder(row) {
+    const data = row.items || {};
+    const lines = Array.isArray(data)
+      ? data
+      : (Array.isArray(data.lines) ? data.lines : []);
+
+    const normalizedLines = lines.map(item => {
+      const qty = Number(item.qty ?? item.quantity ?? 1);
+      const unitPrice = Number(
+        item.unitPrice ?? item.unit_price ?? item.price ?? 0
+      );
+
+      return {
+        name: item.name || item.title || item.item_name || "Item",
+        qty,
+        unitPrice,
+        lineTotal: Number(item.lineTotal ?? item.line_total ?? qty * unitPrice),
+        extras: Array.isArray(item.extras) ? item.extras : [],
+        options: Array.isArray(item.options) ? item.options : []
+      };
+    });
+
+    return {
+      orderId: String(row.order_number || row.id),
+      databaseId: row.id,
+      placedAt: row.created_at,
+      status: row.order_status || "Placed",
+      student: {
+        name: row.student_name || "Student",
+        roll: row.roll_number || ""
+      },
+      paymentMethod: row.payment_method || "Cash at counter",
+      paymentStatus: row.payment_status || "Pending",
+      lines: normalizedLines,
+      subtotal: Number(
+        data.subtotal ??
+        normalizedLines.reduce((sum, item) => sum + item.lineTotal, 0)
+      ),
+      discount: Number(data.discount || 0),
+      couponCode: data.couponCode || data.coupon_code || "",
+      total: Number(row.total || 0)
+    };
+  }
+
+  async function loadOrders() {
+    if (typeof supabaseClient === "undefined" || !supabaseClient) {
+      throw new Error("Supabase client nahi mila. supabase-config.js check karein.");
+    }
+
+    const { data, error } = await supabaseClient
+      .from("orders")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    orders = (data || []).map(normalizeOrder);
+  }
+
+  async function changeOrderStatus(order, newStatus) {
+    const { data, error } = await supabaseClient
+      .from("orders")
+      .update({ order_status: newStatus })
+      .eq("order_number", order.orderId)
+      .select("order_number");
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      throw new Error(
+        "Update blocked. Supabase orders table ki UPDATE permission/RLS policy check karein."
+      );
+    }
+
+    order.status = newStatus;
+  }
+
+  // LOGIN
+  $("adminLoginForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    if (
+      typeof adminLogin === "function" &&
+      adminLogin($("adminId").value, $("adminPassword").value)
+    ) {
+      $("adminLoginError").style.display = "none";
+      $("adminPassword").value = "";
+      showView();
+      await refresh();
+    } else {
+      $("adminLoginError").style.display = "";
+    }
+  });
+
+  $("adminLogoutBtn").addEventListener("click", function () {
+    if (typeof adminLogout === "function") adminLogout();
+    showView();
+  });
+
+  // TAB NAVIGATION
+  $("adminTabs").addEventListener("click", function (event) {
+    const button = event.target.closest("[data-tab]");
+    if (!button) return;
+
+    activeTab = button.dataset.tab;
+
+    $("adminTabs").querySelectorAll("[data-tab]").forEach(tab => {
+      tab.classList.toggle("is-active", tab === button);
+    });
+
+    document.querySelectorAll(".admin-panel").forEach(panel => {
+      panel.style.display = panel.id === "tab-" + activeTab ? "" : "none";
+    });
+  });
+
+  function renderStats() {
+    const today = new Date().toDateString();
+
+    const todaysOrders = orders.filter(order =>
+      new Date(order.placedAt).toDateString() === today
+    );
+
+    const activeOrders = orders.filter(order =>
+      ACTIVE_STATUSES.includes(order.status)
+    );
+
+    const revenue = orders
+      .filter(order => order.status !== "Cancelled")
+      .reduce((sum, order) => sum + order.total, 0);
+
+    const todayRevenue = todaysOrders
+      .filter(order => order.status !== "Cancelled")
+      .reduce((sum, order) => sum + order.total, 0);
+
+    $("statGrid").innerHTML = `
+      <div class="stat-card">
+        <h3>Total orders</h3><p>${orders.length}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Today's orders</h3><p>${todaysOrders.length}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Active orders</h3><p>${activeOrders.length}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Total revenue</h3><p>${money(revenue)}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Today's revenue</h3><p>${money(todayRevenue)}</p>
+      </div>
+    `;
+  }
+
+  function renderOrders() {
+    const now = Date.now();
+
+    let filtered = orders.filter(order => {
+      if (statusFilter === "Active" && !ACTIVE_STATUSES.includes(order.status)) {
+        return false;
+      }
+
+      if (statusFilter !== "All" && statusFilter !== "Active" &&
+          order.status !== statusFilter) {
+        return false;
+      }
+
+      const orderTime = new Date(order.placedAt).getTime();
+
+      if (dateFilter === "today" &&
+          new Date(order.placedAt).toDateString() !== new Date().toDateString()) {
+        return false;
+      }
+
+      if (dateFilter === "week" &&
+          (now - orderTime > 7 * 86400000 || orderTime > now)) {
+        return false;
+      }
+
+      if (searchTerm) {
+        const searchable = [
+          order.orderId,
+          order.student.name,
+          order.student.roll,
+          ...order.lines.map(item => item.name)
+        ].join(" ").toLowerCase();
+
+        if (!searchable.includes(searchTerm.toLowerCase())) return false;
+      }
+
+      return true;
+    });
+
+    $("statusChips").innerHTML = STATUSES.map(status => {
+      const count = status === "All"
+        ? orders.length
+        : status === "Active"
+          ? orders.filter(order => ACTIVE_STATUSES.includes(order.status)).length
+          : orders.filter(order => order.status === status).length;
+
+      return `<button type="button"
+        data-status="${status}"
+        class="${statusFilter === status ? "is-active" : ""}">
+        ${status} (${count})
+      </button>`;
+    }).join("");
+
+    $("orderHint").textContent = `${filtered.length} order(s) shown. Orders are loaded from Supabase.`;
+
+    if (!filtered.length) {
+      $("orderList").innerHTML = `
+        <div class="empty-state">
+          <h3>No orders here</h3>
+          <p>No orders match this filter.</p>
+        </div>`;
+      return;
+    }
+
+    $("orderList").innerHTML = filtered.map(order => {
+      const itemsHtml = order.lines.map(item => `
+        <li>
+          ${safe(item.name)} × ${item.qty}
+          <span>${money(item.lineTotal)}</span>
+        </li>
+      `).join("");
+
+      const nextStatus = {
+        Placed: "Preparing",
+        Preparing: "Ready",
+        Ready: "Collected"
+      }[order.status];
+
+      return `
+        <article class="order-card">
+          <div class="order-card__head">
+            <div>
+              <h3>Order #${safe(order.orderId)}</h3>
+              <p>${dateText(order.placedAt)} · ${timeText(order.placedAt)}</p>
+            </div>
+            <span class="status-badge">${safe(order.status)}</span>
+          </div>
+
+          <div class="order-card__student">
+            👤 <b>${safe(order.student.name)}</b>
+            · Roll no. ${safe(order.student.roll || "—")}
+          </div>
+
+          <p>
+            <b>Payment:</b> ${safe(order.paymentMethod)}
+            · <b>Payment status:</b> ${safe(order.paymentStatus)}
+          </p>
+
+          <ul class="order-items">${itemsHtml}</ul>
+
+          <div class="order-card__total">
+            <span>Total</span>
+            <strong>${money(order.total)}</strong>
+          </div>
+
+          <div class="admin-actions">
+            ${nextStatus ? `
+              <button type="button" class="btn btn--chili btn--sm"
+                data-action="advance" data-id="${safe(order.orderId)}">
+                ${nextStatus === "Preparing" ? "Start preparing"
+                  : nextStatus === "Ready" ? "Mark ready" : "Mark collected"}
+              </button>` : ""}
+
+            ${!["Collected", "Cancelled"].includes(order.status) ? `
+              <button type="button" class="btn btn--outline btn--sm"
+                data-action="cancel" data-id="${safe(order.orderId)}">
+                Cancel order
+              </button>` : ""}
+          </div>
+        </article>`;
+    }).join("");
+  }
+
+  $("statusChips").addEventListener("click", function (event) {
+    const button = event.target.closest("[data-status]");
+    if (!button) return;
+
+    statusFilter = button.dataset.status;
+    renderOrders();
+  });
+
+  $("orderSearch").addEventListener("input", function (event) {
+    searchTerm = event.target.value.trim();
+    renderOrders();
+  });
+
+  $("orderDate").addEventListener("change", function (event) {
+    dateFilter = event.target.value;
+    renderOrders();
+  });
+
+  $("orderList").addEventListener("click", async function (event) {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+
+    const order = orders.find(item => item.orderId === button.dataset.id);
+    if (!order) return;
+
+    let targetStatus;
+
+    if (button.dataset.action === "advance") {
+      targetStatus = {
+        Placed: "Preparing",
+        Preparing: "Ready",
+        Ready: "Collected"
+      }[order.status];
+    }
+
+    if (button.dataset.action === "cancel") {
+      if (!confirm("Cancel order #" + order.orderId + "?")) return;
+      targetStatus = "Cancelled";
+    }
+
+    if (!targetStatus) return;
+
+    button.disabled = true;
+
+    try {
+      await changeOrderStatus(order, targetStatus);
+      notify("Order updated to " + targetStatus);
+      await refresh();
+    } catch (error) {
+      console.error(error);
+      alert("Order status update nahi hua:\n" + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // STUDENTS TAB — browser-local login records
+  function renderStudents() {
+    const students = typeof getStudents === "function"
+      ? Object.values(getStudents())
+      : [];
+
+    if (!students.length) {
+      $("studentsTable").innerHTML =
+        "<tbody><tr><td>No student login records found in this browser.</td></tr></tbody>";
+      return;
+    }
+
+    $("studentsTable").innerHTML = `
+      <thead><tr>
+        <th>Name</th><th>Roll no.</th><th>Login count</th><th>Last login</th>
+      </tr></thead>
+      <tbody>${students.map(student => {
+        const roll = student.roll || "";
+        const studentOrders = orders.filter(order =>
+          String(order.student.roll).trim().toLowerCase() ===
+          String(roll).trim().toLowerCase()
+        );
+
+        return `<tr>
+          <td>${safe(student.name)}</td>
+          <td>${safe(roll)}</td>
+          <td>${safe(student.loginCount || 0)}</td>
+          <td>${dateText(student.lastLoginAt || student.lastSeenAt)}</td>
+        </tr>`;
+      }).join("")}</tbody>`;
+  }
+
+  // LOGIN ACTIVITY TAB — browser-local login records
+  function renderLogins() {
+    const log = typeof getLoginLog === "function"
+      ? getLoginLog().slice().reverse().slice(0, 200)
+      : [];
+
+    if (!log.length) {
+      $("loginsTable").innerHTML =
+        "<tbody><tr><td>No login activity found in this browser.</td></tr></tbody>";
+      return;
+    }
+
+    $("loginsTable").innerHTML = `
+      <thead><tr>
+        <th>When</th><th>Student</th><th>Roll no.</th><th>Event</th>
+      </tr></thead>
+      <tbody>${log.map(entry => `
+        <tr>
+          <td>${dateText(entry.at)} ${timeText(entry.at)}</td>
+          <td>${safe(entry.name)}</td>
+          <td>${safe(entry.roll)}</td>
+          <td>${safe(entry.type)}</td>
+        </tr>`).join("")}</tbody>`;
+  }
+
+  // FEEDBACK TAB — browser-local feedback
+  function renderFeedback() {
+    const feedback = typeof getFeedback === "function"
+      ? getFeedback().slice().reverse()
+      : [];
+
+    const ratings = feedback.filter(item => Number(item.rating) > 0);
+
+    const average = ratings.length
+      ? (ratings.reduce((sum, item) => sum + Number(item.rating), 0) /
+          ratings.length).toFixed(1)
+      : "—";
+
+    $("feedbackSummary").textContent =
+      `${feedback.length} response(s) · Average rating: ${average}/5`;
+
+    $("feedbackList").innerHTML = feedback.length
+      ? feedback.map(item => `
+          <article class="order-card">
+            <h3>${safe(item.name || "Anonymous")}</h3>
+            <p>Rating: ${"★".repeat(Math.min(5, Number(item.rating) || 0))}</p>
+            <p>${safe(item.comments || "No comment")}</p>
+            <p>${dateText(item.submittedAt)}</p>
+          </article>`).join("")
+      : "<p>No feedback found in this browser.</p>";
+  }
+
+  // INSIGHTS TAB
+  function renderInsights() {
+    const validOrders = orders.filter(order => order.status !== "Cancelled");
+    const items = {};
+
+    validOrders.forEach(order => {
+      order.lines.forEach(item => {
+        if (!items[item.name]) items[item.name] = 0;
+        items[item.name] += item.qty;
+      });
+    });
+
+    const topItems = Object.entries(items)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8);
+
+    const averageOrder = validOrders.length
+      ? validOrders.reduce((sum, order) => sum + order.total, 0) /
+        validOrders.length
+      : 0;
+
+    $("insightGrid").innerHTML = `
+      <div class="insight-card">
+        <h3>📦 Total orders</h3>
+        <h2>${orders.length}</h2>
+      </div>
+      <div class="insight-card">
+        <h3>💰 Revenue (excluding cancelled)</h3>
+        <h2>${money(validOrders.reduce((sum, order) => sum + order.total, 0))}</h2>
+      </div>
+      <div class="insight-card">
+        <h3>🧾 Average order value</h3>
+        <h2>${money(averageOrder)}</h2>
+      </div>
+      <div class="insight-card">
+        <h3>🏆 Top-selling items</h3>
+        ${topItems.length
+          ? "<ol>" + topItems.map(([name, qty]) =>
+              `<li>${safe(name)} — ${qty} sold</li>`).join("") + "</ol>"
+          : "<p>No item data yet.</p>"}
+      </div>`;
+  }
+
+  // EXPORT CSV
+  $("exportCsvBtn").addEventListener("click", function () {
+    const headers = [
+      "Order ID", "Date", "Time", "Student", "Roll no.",
+      "Items", "Subtotal", "Discount", "Total", "Payment", "Status"
+    ];
+
+    const rows = orders.map(order => [
+      order.orderId,
+      dateText(order.placedAt),
+      timeText(order.placedAt),
+      order.student.name,
+      order.student.roll,
+      order.lines.map(item => `${item.qty} x ${item.name}`).join("; "),
+      order.subtotal,
+      order.discount,
+      order.total,
+      order.paymentMethod,
+      order.status
+    ]);
+
+    const csvValue = value => {
+      let text = String(value == null ? "" : value);
+      if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
+
+    const csv = "\ufeff" +
+      [headers, ...rows].map(row => row.map(csvValue).join(",")).join("\r\n");
+
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8;" })
+    );
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "campus-tadka-orders.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // REFRESH DATABASE AND ALL TABS
+  async function refresh() {
+    if (!adminIsLoggedIn()) return;
+
+    try {
+      await loadOrders();
+
+      $("databaseNotice").textContent =
+        "✅ Orders loaded from the shared Supabase database. " +
+        "Student login activity and feedback are still browser-local.";
+
+      $("databaseNotice").classList.remove("notice--warn");
+
+      if (previousOrderIds !== null) {
+        const oldIds = previousOrderIds;
+        const newOrders = orders.filter(order => !oldIds.has(order.orderId));
+
+        if (newOrders.length) {
+          notify("🔔 New order received from " + newOrders[0].student.name);
+        }
+      }
+
+      previousOrderIds = new Set(orders.map(order => order.orderId));
+
+      renderStats();
+      renderOrders();
+      renderStudents();
+      renderLogins();
+      renderFeedback();
+      renderInsights();
+
+    } catch (error) {
+      console.error("Supabase order fetch failed:", error);
+
+      $("databaseNotice").textContent =
+        "⚠️ Orders load nahi hue: " + error.message +
+        " Check Supabase SELECT policy and supabase-config.js.";
+
+      $("databaseNotice").classList.add("notice--warn");
+      $("orderHint").textContent = "Database error: " + error.message;
+    }
+  }
+
+  showView();
+
+  if (adminIsLoggedIn()) refresh();
+
+  // Check for orders placed from other devices every 5 seconds.
+  setInterval(() => {
+    if (adminIsLoggedIn()) refresh();
+  }, 5000);
+
+})();
+</script>
+
+</body>
+</html>

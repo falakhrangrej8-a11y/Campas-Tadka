@@ -1,0 +1,418 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your Cart — Campus Tadka</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍛</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a href="index.html" class="brand">
+      <span class="brand__mark">CT</span>
+      <span>
+        <span class="brand__name">Campus Tadka</span>
+        <span class="brand__tag">SCCT canteen, online</span>
+      </span>
+    </a>
+    <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">☰ Menu</button>
+    <nav class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="menu.html">Menu</a>
+      <a href="orders.html">My Orders</a>
+      <a href="feedback.html">Feedback</a>
+    </nav>
+    <a href="login.html" class="nav-login" id="navLogin">👤 Login</a>
+    <a href="cart.html" class="nav-cart is-active">🛍️ Cart <span class="nav-cart__count" data-cart-count>0</span></a>
+  </div>
+</header>
+
+<section class="section">
+  <div class="wrap">
+
+    <div class="section__head">
+      <h2>Your cart</h2>
+      <p>Review your order, apply a coupon, and pay online.</p>
+    </div>
+
+    <div id="cartView">
+      <div class="cart-layout">
+        <div>
+          <div id="cartRows"></div>
+          <div class="empty-state" id="emptyState" style="display:none;">
+            <div class="empty-state__emoji">🍽️</div>
+            <h3>Your cart is empty</h3>
+            <p>Head to the menu and add a plate, a drink or a dessert.</p>
+            <a href="menu.html" class="btn btn--chili">Browse the menu</a>
+          </div>
+        </div>
+
+        <div class="summary-card" id="summaryCard">
+          <h3>Order summary</h3>
+          <div class="coupon-row">
+            <input type="text" id="couponInput" placeholder="Coupon code">
+            <button class="btn btn--outline btn--sm" id="applyCouponBtn">Apply</button>
+          </div>
+          <p class="coupon-hint">Try WELCOME10, TADKA20, SCCT123, OES15, SPECIAL06 or ILOVECT.</p>
+          <div class="coupon-msg" id="couponMsg"></div>
+
+          <div class="summary-line"><span>Subtotal</span><span id="sumSubtotal">₹0</span></div>
+          <div class="summary-line"><span>Discount</span><span id="sumDiscount">– ₹0</span></div>
+          <div class="summary-line total"><span>Total</span><span id="sumTotal">₹0</span></div>
+
+          <button class="btn btn--chili btn--full" id="checkoutBtn" style="margin-top:14px;">Proceed to pay</button>
+          <p class="coupon-hint" id="loginHint" style="display:none; margin-top:10px;">🔒 You'll be asked to log in as a student before paying, so the canteen knows whose order it is.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="paymentView" style="display:none; max-width:520px;">
+      <div class="summary-card">
+        <h3>Pay for your order</h3>
+        <div class="summary-line total" style="border-top:none; padding-top:0;">
+          <span>Amount payable</span><span id="payAmount">₹0</span>
+        </div>
+
+        <div class="pay-methods">
+          <label class="pay-method">
+            <input type="radio" name="payMethod" value="UPI" checked> UPI (Google Pay / PhonePe / Paytm)
+          </label>
+          <label class="pay-method">
+            <input type="radio" name="payMethod" value="Card"> Credit / Debit Card
+          </label>
+          <label class="pay-method">
+            <input type="radio" name="payMethod" value="Cash at counter"> Pay at counter (cash)
+          </label>
+        </div>
+
+        <div class="upi-fields" id="upiFields">
+          <div class="form-field">
+            <label for="upiId">UPI ID</label>
+            <input type="text" id="upiId" placeholder="yourname@upi" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="card-fields hidden" id="cardFields">
+          <div class="form-field">
+            <label for="cardNumber">Card number</label>
+            <input type="text" id="cardNumber" placeholder="1234 5678 9012 3456" maxlength="23" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="cardExpiry">Expiry</label>
+              <input type="text" id="cardExpiry" placeholder="MM/YY" maxlength="5" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label for="cardCvv">CVV</label>
+              <input type="password" id="cardCvv" placeholder="123" maxlength="3" inputmode="numeric" autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn--chili btn--full" id="payNowBtn">Place order</button>
+        <button class="btn btn--outline btn--full" id="backToCartBtn" style="margin-top:10px;">Back to cart</button>
+        <p style="font-size:.78rem; margin-top:12px;">Demo checkout only. No real payment is processed. Do not enter real card details.</p>
+      </div>
+    </div>
+
+    <div id="confirmView" style="display:none;">
+      <div class="summary-card confirm-panel">
+        <div class="confirm-panel__stamp">✓</div>
+        <h3>Order placed!</h3>
+        <p>The canteen has received your order. Show this receipt at the counter to collect your food.</p>
+        <div class="receipt" id="receipt"></div>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:20px;">
+          <button class="btn btn--outline" id="printReceiptBtn">🖨️ Print receipt</button>
+          <a href="orders.html" class="btn btn--outline">📍 Track my order</a>
+          <a href="menu.html" class="btn btn--chili">Order something else</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div>
+      <h4>Campus Tadka</h4>
+      <p>The online ordering counter for the SCCT canteen.</p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <p><a href="index.html">Home</a></p>
+      <p><a href="menu.html">Full menu</a></p>
+      <p><a href="orders.html">My orders</a></p>
+    </div>
+    <div>
+      <h4>Canteen hours</h4>
+      <p>Mon–Fri: 8:00 AM – 7:00 PM</p>
+      <p>Sat: 8:00 AM – 2:00 PM · Sun: Closed</p>
+    </div>
+  </div>
+  <div class="footer-bottom">Campus Tadka — built for SCCT. · <a href="admin.html">Staff login</a></div>
+</footer>
+
+<!-- Supabase must load before the project JavaScript -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script src="cart.js"></script>
+<script src="main.js"></script>
+
+<script>
+const cartRowsEl = document.getElementById("cartRows");
+const emptyStateEl = document.getElementById("emptyState");
+const summaryCardEl = document.getElementById("summaryCard");
+
+function renderCart() {
+  const cart = getCart();
+  cartRowsEl.innerHTML = "";
+
+  if (cart.length === 0) {
+    emptyStateEl.style.display = "";
+    summaryCardEl.style.display = "none";
+    document.getElementById("checkoutBtn").disabled = true;
+    return;
+  }
+
+  emptyStateEl.style.display = "none";
+  summaryCardEl.style.display = "";
+  document.getElementById("loginHint").style.display = getUser() ? "none" : "";
+
+  cart.forEach((line) => {
+    const row = document.createElement("div");
+    row.className = "cart-row";
+
+    const bits = [
+      ...(line.options || []).map(o => o.optionName),
+      ...(line.extras || []).map(e => e.name)
+    ];
+
+    row.innerHTML = `
+      <div>
+        <div class="cart-row__name">${escapeHtml(line.name)}</div>
+        <div class="cart-row__extras">${escapeHtml(bits.length ? bits.join(", ") : "No extras")}</div>
+      </div>
+      <div class="qty-control">
+        <button type="button" data-down>–</button>
+        <span>${line.qty}</span>
+        <button type="button" data-up>+</button>
+      </div>
+      <div class="cart-row__price">₹${lineTotal(line)}</div>
+      <button class="cart-row__remove" type="button" data-remove>Remove</button>
+    `;
+
+    row.querySelector("[data-down]").addEventListener("click", () => {
+      setLineQty(line.lineId, line.qty - 1);
+      renderCart();
+    });
+
+    row.querySelector("[data-up]").addEventListener("click", () => {
+      setLineQty(line.lineId, line.qty + 1);
+      renderCart();
+    });
+
+    row.querySelector("[data-remove]").addEventListener("click", () => {
+      removeLine(line.lineId);
+      renderCart();
+    });
+
+    cartRowsEl.appendChild(row);
+  });
+
+  renderSummary();
+}
+
+function renderSummary() {
+  const subtotal = cartSubtotal();
+  const discount = computeDiscount(subtotal);
+
+  document.getElementById("sumSubtotal").textContent = "₹" + subtotal;
+  document.getElementById("sumDiscount").textContent = "– ₹" + discount;
+  document.getElementById("sumTotal").textContent = "₹" + (subtotal - discount);
+  document.getElementById("checkoutBtn").disabled = subtotal === 0;
+
+  const code = getAppliedCoupon();
+  const msgEl = document.getElementById("couponMsg");
+
+  if (code && COUPONS[code]) {
+    msgEl.textContent = `"${code}" applied — ${COUPONS[code].label}.`;
+    msgEl.className = "coupon-msg ok";
+    document.getElementById("couponInput").value = code;
+  } else {
+    msgEl.textContent = "";
+  }
+}
+
+document.getElementById("applyCouponBtn").addEventListener("click", () => {
+  const result = applyCouponCode(document.getElementById("couponInput").value);
+  const msgEl = document.getElementById("couponMsg");
+
+  msgEl.textContent = result.message;
+  msgEl.className = "coupon-msg " + (result.ok ? "ok" : "err");
+
+  if (result.ok) renderSummary();
+});
+
+const cartView = document.getElementById("cartView");
+const paymentView = document.getElementById("paymentView");
+const confirmView = document.getElementById("confirmView");
+
+function goToLogin() {
+  window.location.href = "login.html?next=cart.html&reason=checkout";
+}
+
+document.getElementById("checkoutBtn").addEventListener("click", () => {
+  if (cartCount() === 0) return;
+
+  if (!getUser()) {
+    goToLogin();
+    return;
+  }
+
+  document.getElementById("payAmount").textContent =
+    "₹" + (cartSubtotal() - computeDiscount(cartSubtotal()));
+
+  cartView.style.display = "none";
+  paymentView.style.display = "";
+});
+
+document.getElementById("backToCartBtn").addEventListener("click", () => {
+  paymentView.style.display = "none";
+  cartView.style.display = "";
+});
+
+document.querySelectorAll('input[name="payMethod"]').forEach(radio => {
+  radio.addEventListener("change", () => {
+    const method = document.querySelector('input[name="payMethod"]:checked').value;
+    document.getElementById("upiFields").classList.toggle("hidden", method !== "UPI");
+    document.getElementById("cardFields").classList.toggle("hidden", method !== "Card");
+  });
+});
+
+function validatePayment(method) {
+  if (method === "UPI") {
+    const upi = document.getElementById("upiId").value.trim();
+    if (!/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upi)) {
+      return "Enter a valid UPI ID, like name@upi";
+    }
+  }
+
+  if (method === "Card") {
+    const num = document.getElementById("cardNumber").value.replace(/\s+/g, "");
+    const expiry = document.getElementById("cardExpiry").value.trim();
+    const cvv = document.getElementById("cardCvv").value.trim();
+
+    if (!/^\d{13,19}$/.test(num)) return "Enter a valid card number";
+    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) return "Enter expiry as MM/YY";
+    if (!/^\d{3}$/.test(cvv)) return "Enter the 3-digit CVV";
+  }
+
+  return null;
+}
+
+document.getElementById("payNowBtn").addEventListener("click", async () => {
+  if (cartCount() === 0) return;
+
+  if (!getUser()) {
+    goToLogin();
+    return;
+  }
+
+  const method = document.querySelector('input[name="payMethod"]:checked').value;
+  const problem = validatePayment(method);
+
+  if (problem) {
+    showToast(problem);
+    return;
+  }
+
+  const payButton = document.getElementById("payNowBtn");
+  payButton.disabled = true;
+  payButton.textContent = "Saving order...";
+
+  try {
+    const cart = getCart();
+    const subtotal = cartSubtotal();
+    const discount = computeDiscount(subtotal);
+    const couponCode = getAppliedCoupon();
+    const user = getUser();
+    const now = new Date().toISOString();
+
+    const order = {
+      orderId: nextOrderId(),
+      placedAt: now,
+      status: "Placed",
+      statusHistory: [{ status: "Placed", at: now }],
+      student: {
+        name: user.name,
+        roll: normalizeRoll(user.roll)
+      },
+      paymentMethod: method,
+      couponCode: couponCode || null,
+      lines: cart.map(l => ({
+        name: l.name,
+        qty: l.qty,
+        unitPrice: lineUnitPrice(l),
+        lineTotal: lineTotal(l),
+        extras: (l.extras || []).map(e => e.name),
+        options: (l.options || []).map(o => o.optionName)
+      })),
+      subtotal,
+      discount,
+      total: subtotal - discount
+    };
+
+    if (typeof supabaseClient === "undefined") {
+      throw new Error("Supabase client not found. Check supabase-config.js.");
+    }
+
+    const { error } = await supabaseClient
+      .from("orders")
+      .insert([{
+        order_number: order.orderId,
+        student_name: order.student.name,
+        roll_number: order.student.roll === "-" ? null : order.student.roll,
+        items: order.lines,
+        total: order.total,
+        payment_method: method,
+        payment_status: "Pending",
+        order_status: "Placed"
+      }]);
+
+    if (error) throw error;
+
+    // Keep a local copy for the existing receipt and browser-based pages.
+    addOrder(order);
+    clearCart();
+
+    document.getElementById("receipt").innerHTML = renderReceiptHtml(order);
+    document.getElementById("cardNumber").value = "";
+    document.getElementById("cardExpiry").value = "";
+    document.getElementById("cardCvv").value = "";
+
+    paymentView.style.display = "none";
+    confirmView.style.display = "";
+  } catch (error) {
+    console.error("Order placement failed:", error);
+    showToast("Order save nahi hua: " + (error.message || "Please try again."));
+  } finally {
+    payButton.disabled = false;
+    payButton.textContent = "Place order";
+  }
+});
+
+document.getElementById("printReceiptBtn").addEventListener("click", () => {
+  window.print();
+});
+
+renderCart();
+</script>
+</body>
+</html>

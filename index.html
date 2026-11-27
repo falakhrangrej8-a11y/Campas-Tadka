@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campus Tadka — SCCT Canteen Ordering</title>
+<meta name="description" content="Order breakfast, meals, Chinese, street food, beverages and desserts from the SCCT canteen — skip the queue.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍛</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="ticker">
+  <div class="ticker__track">
+    <span>Today's special: Pav Bhaji</span>
+    <span>Chai for ₹10</span>
+    <span>Use ILOVECT for 12% off</span>
+    <span>Skip the queue — order ahead</span>
+  </div>
+</div>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a href="index.html" class="brand">
+      <span class="brand__mark">CT</span>
+      <span>
+        <span class="brand__name">Campus Tadka</span>
+        <span class="brand__tag">SCCT canteen, online</span>
+      </span>
+    </a>
+    <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">☰ Menu</button>
+    <nav class="nav-links">
+      <a href="index.html" class="is-active">Home</a>
+      <a href="menu.html">Menu</a>
+      <a href="orders.html">My Orders</a>
+      <a href="feedback.html">Feedback</a>
+      <a href="admin.html">Admin Login</a>
+
+    </nav>
+    <a href="login.html" class="nav-login" id="navLogin">👤 Login</a>
+    <a href="cart.html" class="nav-cart">🛍️ Cart <span class="nav-cart__count" data-cart-count>0</span></a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="hero__eyebrow">🎉 Fresh from the SCCT kitchen</span>
+      <h1>Order your favourite<br>canteen tadka, ahead of time.</h1>
+      <p class="lead">Idli-vada, pav bhaji, noodles, chai and more — pick your extras, add it to your cart, and pay online. No more waiting in the lunch-break line!</p>
+      <div class="hero__ctas">
+        <a href="menu.html" class="btn btn--chili">Browse the menu 🍛</a>
+        <a href="login.html" class="btn btn--outline">Student login</a>
+      </div>
+    </div>
+    <div class="hero__plate">
+      <div class="plate-item"><div class="plate-item__emoji">🥟</div><div class="plate-item__name">Vada Pav</div></div>
+      <div class="plate-item"><div class="plate-item__emoji">🍜</div><div class="plate-item__name">Noodles</div></div>
+      <div class="plate-item"><div class="plate-item__emoji">🫓</div><div class="plate-item__name">Pav Bhaji</div></div>
+      <div class="plate-item"><div class="plate-item__emoji">🧋</div><div class="plate-item__name">Mojito</div></div>
+    </div>
+  </div>
+  <div class="wave-divider">
+    <svg viewBox="0 0 1440 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M0,32 C240,80 480,0 720,32 C960,64 1200,16 1440,40 L1440,80 L0,80 Z" fill="#FFEFDC"></path>
+    </svg>
+  </div>
+</section>
+
+<section class="section" style="background:var(--cream-dim); border-radius:0;">
+  <div class="wrap">
+    <div class="section__head">
+      <h2>How ordering works</h2>
+    </div>
+    <div class="feature-row">
+      <div class="feature-card">
+        <div class="feature-card__emoji">📋</div>
+        <h3>1. Pick your plate</h3>
+        <p>Browse meals, Chinese, street food, beverages and desserts — customise sizes, extras and toppings.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card__emoji">🛍️</div>
+        <h3>2. Add to cart</h3>
+        <p>Mix items from different sections into one order, just like your favourite food apps.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card__emoji">🎟️</div>
+        <h3>3. Apply a coupon</h3>
+        <p>Use a canteen coupon code at checkout for an instant discount.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-card__emoji">🧾</div>
+        <h3>4. Pay & track it</h3>
+        <p>Pay online, get an itemised receipt, and watch your order status live in My Orders.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section__head">
+      <h2>What's on the menu</h2>
+      <p>Seven sections, something for every break.</p>
+    </div>
+    <div class="feature-row">
+      <div class="feature-card"><div class="feature-card__emoji">🍛</div><h3>Meals</h3><p>Idli-vada, dosa, paneer tikka, dal rice thali — your way.</p></div>
+      <div class="feature-card"><div class="feature-card__emoji">🥡</div><h3>Chinese Corner</h3><p>Noodles, Manchurian, manchow soup, pasta, fried rice.</p></div>
+      <div class="feature-card"><div class="feature-card__emoji">🌶️</div><h3>Street Food & Pav</h3><p>Vada pav, samosa pav, pav bhaji, grilled sandwich.</p></div>
+      <div class="feature-card"><div class="feature-card__emoji">☕</div><h3>Beverages</h3><p>Chai, coffee, canned Coke & Monster, mojito — pick a flavour.</p></div>
+      <div class="feature-card"><div class="feature-card__emoji">🍕</div><h3>Munchies</h3><p>Pizza, burgers, fries and garlic bread.</p></div>
+      <div class="feature-card"><div class="feature-card__emoji">🍨</div><h3>Desserts</h3><p>Gulab jamun, rasmalai, donuts, brownie, lava cake.</p></div>
+      <div class="feature-card"><div class="feature-card__emoji">📦</div><h3>Packaged Snacks</h3><p>Chips, Kurkure, biscuits, instant noodles.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="strip">
+  <div class="wrap">
+    <div class="strip__stat"><b>7</b><span>menu sections</span></div>
+    <div class="strip__stat"><b>36</b><span>items to choose from</span></div>
+    <div class="strip__stat"><b>7</b><span>coupon codes to try</span></div>
+    <div class="strip__stat"><b>6</b><span>days a week</span></div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div>
+      <h4>Campus Tadka</h4>
+      <p>The online ordering counter for the SCCT canteen.</p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <p><a href="menu.html">Full menu</a></p>
+      <p><a href="feedback.html">Leave feedback</a></p>
+      <p><a href="login.html">Student login</a></p>
+    </div>
+    <div>
+      <h4>Canteen hours</h4>
+      <p>Mon–Fri: 8:00 AM – 7:00 PM</p>
+      <p>Sat: 8:00 AM – 2:00 PM · Sun: Closed</p>
+    </div>
+  </div>
+  <div class="footer-bottom">Campus Tadka — built for SCCT. · <a href="admin.html">Staff login</a></div>
+</footer>
+
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script src="cart.js"></script>
+<script src="main.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+</body>
+
+</html>

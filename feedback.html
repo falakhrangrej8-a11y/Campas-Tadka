@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feedback — Campus Tadka</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍛</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap">
+    <a href="index.html" class="brand">
+      <span class="brand__mark">CT</span>
+      <span>
+        <span class="brand__name">Campus Tadka</span>
+        <span class="brand__tag">SCCT canteen, online</span>
+      </span>
+    </a>
+    <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">☰ Menu</button>
+    <nav class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="menu.html">Menu</a>
+      <a href="orders.html">My Orders</a>
+      <a href="feedback.html" class="is-active">Feedback</a>
+    </nav>
+    <a href="login.html" class="nav-login" id="navLogin">👤 Login</a>
+    <a href="cart.html" class="nav-cart">🛍️ Cart <span class="nav-cart__count" data-cart-count>0</span></a>
+  </div>
+</header>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section__head">
+      <h2>Tell us how we did</h2>
+      <p>Your feedback helps the canteen team improve the menu and service.</p>
+    </div>
+
+    <form class="feedback-card" id="feedbackForm">
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="fbName">Name</label>
+          <input type="text" id="fbName" placeholder="Your name" required>
+        </div>
+        <div class="form-field">
+          <label for="fbRoll">Roll number / ID (optional)</label>
+          <input type="text" id="fbRoll" placeholder="e.g. CS21045">
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="fbOrder">What did you order? (optional)</label>
+        <input type="text" id="fbOrder" placeholder="e.g. Pav Bhaji, Cold Coffee">
+      </div>
+
+      <div class="form-field">
+        <label>How would you rate it?</label>
+        <div class="star-rating" id="starRating" role="radiogroup" aria-label="Rating out of 5">
+          <button type="button" data-star="1" aria-label="1 star">★</button>
+          <button type="button" data-star="2" aria-label="2 stars">★</button>
+          <button type="button" data-star="3" aria-label="3 stars">★</button>
+          <button type="button" data-star="4" aria-label="4 stars">★</button>
+          <button type="button" data-star="5" aria-label="5 stars">★</button>
+        </div>
+        <input type="hidden" id="fbRating" value="0">
+      </div>
+
+      <div class="form-field">
+        <label for="fbComments">Comments</label>
+        <textarea id="fbComments" placeholder="Taste, portion size, waiting time, anything else..."></textarea>
+      </div>
+
+      <button type="submit" class="btn btn--chili btn--full">Submit feedback</button>
+    </form>
+
+    <div class="feedback-thanks" id="feedbackThanks">
+      <div class="feature-card__emoji">🙏</div>
+      <h3>Thanks for the feedback!</h3>
+      <p>The canteen team has received your note and will use it to make things better.</p>
+      <a href="menu.html" class="btn btn--outline">Back to menu</a>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div>
+      <h4>Campus Tadka</h4>
+      <p>The online ordering counter for the SCCT canteen.</p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <p><a href="index.html">Home</a></p>
+      <p><a href="menu.html">Full menu</a></p>
+      <p><a href="login.html">Student login</a></p>
+    </div>
+    <div>
+      <h4>Canteen hours</h4>
+      <p>Mon–Fri: 8:00 AM – 7:00 PM</p>
+      <p>Sat: 8:00 AM – 2:00 PM · Sun: Closed</p>
+    </div>
+  </div>
+  <div class="footer-bottom">Campus Tadka — built for SCCT. · <a href="admin.html">Staff login</a></div>
+</footer>
+
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script src="cart.js"></script>
+<script src="main.js"></script>
+<script>
+  // Pre-fill name and roll number if the student is logged in
+  (function prefillFromLogin() {
+    const user = getUser();
+    if (user) {
+      document.getElementById("fbName").value = user.name || "";
+      document.getElementById("fbRoll").value = user.roll || "";
+    }
+  })();
+
+  const starRating = document.getElementById("starRating");
+  const ratingInput = document.getElementById("fbRating");
+
+  starRating.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const value = Number(btn.dataset.star);
+      ratingInput.value = value;
+      starRating.querySelectorAll("button").forEach((b) => {
+        b.classList.toggle("is-filled", Number(b.dataset.star) <= value);
+      });
+    });
+  });
+
+  document.getElementById("feedbackForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    // In a real deployment this would POST to the canteen's server / a Google Form / a spreadsheet API.
+    // For now, feedback is stored locally so the demo has something to show.
+    const feedback = {
+      name: document.getElementById("fbName").value,
+      roll: document.getElementById("fbRoll").value,
+      order: document.getElementById("fbOrder").value,
+      rating: ratingInput.value,
+      comments: document.getElementById("fbComments").value,
+      submittedAt: new Date().toISOString(),
+    };
+    const all = JSON.parse(localStorage.getItem("campusTadkaFeedback") || "[]");
+    all.push(feedback);
+    localStorage.setItem("campusTadkaFeedback", JSON.stringify(all));
+
+    document.getElementById("feedbackForm").style.display = "none";
+    document.getElementById("feedbackThanks").classList.add("is-visible");
+  });
+</script>
+</body>
+</html>
